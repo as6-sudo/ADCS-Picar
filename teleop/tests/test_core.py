@@ -16,11 +16,12 @@ from teleop.core import WATCHDOG_S, TeleopCore
 DT = 0.02
 
 
-def make(profile="HH", obstacle=LAYOUT.o1):
+def make(profile="HH", obstacle=LAYOUT.o1, guard=False):
     res = calibration.Resolved(None)
     sim = ArenaSim(LAYOUT, res.car, tables=res.tables, invalid_rate=0.0, spike_rate=0.0)
     sim.place_obstacle(obstacle)
-    core = TeleopCore(sim, Motion(res.tables), sim, Ranger(sim, sim), res.car, style=profile, seed=1)
+    core = TeleopCore(sim, Motion(res.tables), sim, Ranger(sim, sim), res.car, style=profile, seed=1,
+                      guard=guard)
     return sim, core
 
 
@@ -114,8 +115,26 @@ class TestDriving(unittest.TestCase):
 
 
 class TestSafety(unittest.TestCase):
-    def test_hard_stop_before_the_obstacle(self):
+    def test_no_obstacle_stop_by_default(self):
         sim, core = make("HH", obstacle=LAYOUT.o0)       # O0 is straight ahead of A
+        self.assertFalse(core.guard)
+        run(sim, core, 1.2, {"w"})
+        self.assertEqual(core.out[0], 1)
+        self.assertFalse(core.blocked)
+
+    def test_g_toggles_the_guard(self):
+        sim, core = make("HH", obstacle=LAYOUT.o0)
+        core.command("guard")
+        self.assertTrue(core.guard)
+        run(sim, core, 4.0, {"w"})
+        self.assertFalse(sim.collided)
+        self.assertEqual(core.out[0], 0)
+        core.command("guard")
+        self.assertFalse(core.guard)
+        self.assertFalse(core.blocked)
+
+    def test_hard_stop_before_the_obstacle(self):
+        sim, core = make("HH", obstacle=LAYOUT.o0, guard=True)
         run(sim, core, 4.0, {"w"})
         self.assertFalse(sim.collided)
         self.assertEqual(core.out[0], 0)
@@ -124,7 +143,7 @@ class TestSafety(unittest.TestCase):
         self.assertFalse(core.blocked)
 
     def test_reverse_still_allowed_when_blocked(self):
-        sim, core = make("HH", obstacle=LAYOUT.o0)
+        sim, core = make("HH", obstacle=LAYOUT.o0, guard=True)
         run(sim, core, 4.0, {"w"})
         x = sim.pose().x
         run(sim, core, 0.5, {"s"})

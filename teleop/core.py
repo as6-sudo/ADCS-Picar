@@ -9,9 +9,9 @@ Safety, in every profile:
     WATCHDOG_S (laptop crashed, Wi-Fi dropped, window lost focus) the car
     stops and every macro is cancelled;
   * Space stops at once (no late stop, no ramp) and cancels any macro;
-  * forward motion stops on 2 readings < 12 cm (the repo's hard minimum)
-    and stays blocked until W is released. Reverse is UNGUARDED (no rear
-    sensor): keep the area behind the car clear.
+  * optional obstacle guard (OFF by default, G toggles it): forward motion
+    stops on 2 readings < 12 cm (the repo's hard minimum) and stays blocked
+    until W is released. Reverse is never guarded (no rear sensor).
 """
 import math
 import random
@@ -30,8 +30,9 @@ OBSTACLE_SIDE = +1          # the storyboard obstacle slides in on the car's rig
 
 
 class TeleopCore:
-    def __init__(self, car, motion, clock, ranger, car_model, style="HH", record=None, seed=None):
+    def __init__(self, car, motion, clock, ranger, car_model, style="HH", record=None, seed=None, guard=False):
         self.car, self.m, self.clock, self.ranger, self.cm = car, motion, clock, ranger, car_model
+        self.guard = guard              # 12 cm forward stop (G toggles)
         self.style = STYLES[style]
         self.record = record or (lambda kind, **kw: None)
         self.rng = random.Random(seed)
@@ -96,6 +97,11 @@ class TeleopCore:
             d = SCALE_STEP if name == "faster" else -SCALE_STEP
             self.scale = round(min(SCALE_MAX, max(SCALE_MIN, self.scale + d)), 2)
             self._say("speed x%.1f = %.0f cm/s" % (self.scale, self.cruise()))
+        elif name == "guard":
+            self.guard = not self.guard
+            self.hard, self.blocked = 0, False
+            self._say("12 cm obstacle stop %s" % ("ON" if self.guard else "OFF"))
+            self.record("event", detail="guard %s" % ("on" if self.guard else "off"))
         elif name == "mark":
             self.rec = []
             self._say("mark set: R drives back to here")
@@ -133,7 +139,7 @@ class TeleopCore:
         self.dt = max(0.0, min(0.1, now - self.t_last))
         self.t_last = now
 
-        forward = self.out[0] > 0
+        forward = self.out[0] > 0 and self.guard
         for d in self.ranger.poll():
             self.dist = d
             self.hard = self.hard + 1 if (forward and d < HARD_MIN_CM) else 0
@@ -446,7 +452,7 @@ class TeleopCore:
             "speed": round(d * self.m.ground_speed(c, s), 1) if d else 0.0,
             "pan": self.pan_out, "tilt": self.tilt_out,
             "dist": None if self.dist is None else round(self.dist, 1),
-            "state": state, "msg": self.msg, "rec_s": round(sum(r[3] for r in self.rec if r[0]), 1),
+            "state": state, "msg": self.msg, "guard": self.guard, "rec_s": round(sum(r[3] for r in self.rec if r[0]), 1),
             "profiles": list(ORDER),
         }
 

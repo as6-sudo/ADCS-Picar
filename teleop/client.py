@@ -16,6 +16,7 @@ Keys (the window must have focus; clicking elsewhere stops the car):
     Q / E        glance left / right                     H       happy wiggle
     B            surprise (profile-style reaction to the obstacle)
     M            mark the start of a leg                 R       retrace back to the mark
+    G            12 cm obstacle stop on / off (starts OFF)
     sim only:    O   pull the obstacle (O0 -> O1)        P       put it back at O0, car to A
 """
 import argparse
@@ -39,6 +40,7 @@ TAPS = {
     "minus": ("slower", None), "equal": ("faster", None), "plus": ("faster", None),
     "q": ("glance_left", None), "e": ("glance_right", None), "h": ("wiggle", None),
     "b": ("surprise", None), "r": ("retrace", None), "m": ("mark", None), "c": ("centre", None),
+    "g": ("guard", None),
 }
 SIM_TAPS = {"o": "pull", "p": "reset"}
 SEND_S = 0.05
@@ -293,7 +295,7 @@ class App:
                                 "steer %+5.1f deg   head pan %+5.1f tilt %+5.1f   front %s   recorded %.1f s"
                                 % (s["speed"], s["cmd"], s["cruise"], s["scale"], s["steer"], s["pan"], s["tilt"],
                                    dist, s["rec_s"]))
-        self.l_msg.config(text=s["msg"])
+        self.l_msg.config(text="%s      [12 cm stop %s]" % (s["msg"], "ON" if s.get("guard") else "OFF"))
         self.cv.delete("all")
         if self.sim and "sim" in s:
             self.draw_arena(s, col)

@@ -46,6 +46,7 @@ nothing needs to run on the Pi first. The Pi needs `teleop/` copied to
 | B | surprise: the profile's reaction to the obstacle |
 | M | mark the start of a leg (clears the recording) |
 | R | retrace: drive the recorded commands since M backwards, back to the mark |
+| G | 12 cm obstacle stop on / off (starts **OFF**; the window shows its state) |
 
 ## Profiles
 
@@ -69,9 +70,10 @@ come back the same way (the "retraced" legs), or drive back by hand for a
   state 20×/s; if the Pi hears nothing for 0.5 s (Wi-Fi drop, window lost
   focus, laptop asleep) it stops and cancels any macro.
 * Clicking away from the window releases every key and stops the car.
-* Forward motion stops on 2 readings < 12 cm and stays blocked until W is
-  released. The ultrasonic only sees straight ahead, so it will **not**
-  catch an obstacle the car turns into from the side, and **reverse is
-  unguarded** (no rear sensor).
+* The 12 cm obstacle stop is **OFF by default** (user's choice, 2026-11-30):
+  nothing stops the car except you. Press **G** to turn it on for a session
+  (or start the server with `--guard`); then forward motion stops on 2
+  readings < 12 cm and stays blocked until W is released. Even when on, the
+  ultrasonic only sees straight ahead, and **reverse is never guarded**.
 * If SSH drops, the server sees stdin close, stops and centres every servo.
 * Log: `teleop/logs/teleop_<time>.csv` on the Pi, drive commands and events only (~1 KB/min).

@@ -7,6 +7,7 @@ JSON message per line on stdin and writes status lines on stdout:
     out: {"t": "status", ...}                       (~10 Hz)
          {"t": "log", "msg": "..."}
 
+The 12 cm forward obstacle stop is OFF unless --guard is given (G toggles it).
 The car stops if input stops for 0.5 s, and stops + centres every servo when
 stdin closes (SSH dropped), on SIGTERM/SIGHUP, or on any error. A small CSV
 of drive commands and events goes to teleop/logs/ (~1 KB per minute).
@@ -99,6 +100,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--sim", action="store_true", help="simulated car (no hardware), for testing the link")
     ap.add_argument("--profile", default="HH")
+    ap.add_argument("--guard", action="store_true", help="start with the 12 cm forward stop ON (G toggles it)")
     args = ap.parse_args(argv)
 
     stop_flag = threading.Event()
@@ -110,7 +112,8 @@ def main(argv=None):
     clock = SimWallClock(car) if args.sim else WallClock()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     rec = CsvRecord(os.path.join(HERE, "logs", "teleop_%s%s.csv" % (stamp, "_sim" if args.sim else "")))
-    core = TeleopCore(car, Motion(res.tables), clock, ranger, res.car, style=args.profile, record=rec)
+    core = TeleopCore(car, Motion(res.tables), clock, ranger, res.car, style=args.profile, record=rec,
+                      guard=args.guard)
 
     inbox = queue.Queue()
 
